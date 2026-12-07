@@ -1365,7 +1365,22 @@ function nlLignesHtml(lignes,apresImage,align){
     return '<tr><td'+al+cls+' style="padding:'+pad+'px 0 0;'+st+'">'+l.html+'</td></tr>';
   }).join('')+'</table>';
 }
-function nlSrc(img,x){x.photos[img.path]=1;return escUrl(img.url);}
+// Photos de la newsletter EXPORTEE servies par le relais wsrv.nl (cache
+// Cloudflare), jamais directement par Supabase (decision de Mathieu du 07/12) :
+// chaque messagerie d'abonne (Apple Mail precharge tout, proxy Gmail, Orange...)
+// venait chercher chaque photo dans le bucket, et la newsletter a epuise les
+// 5 Go d'images servies du mois de l'offre gratuite ; Supabase a alors bloque
+// tout le projet, connexion comprise. Le relais ne demande chaque photo a
+// Supabase qu'une fois par cache. Sans risque de photo perimee : un chemin
+// n'est jamais reutilise (horodatage a chaque envoi ou recadrage). L'apercu
+// de l'editeur reste en direct, pour ne pas dependre du relais pour travailler.
+var NL_RELAIS_IMG='https://wsrv.nl/?url=';
+function nlSrc(img,x){
+  x.photos[img.path]=1;
+  var u=img.url||'';
+  if(!x.apercu&&u.indexOf(SUPABASE_URL+'/storage/v1/object/public/')===0)u=NL_RELAIS_IMG+encodeURIComponent(u)+'&output=jpg&q=80';
+  return escUrl(u);
+}
 // Image de carte (concerts, annonces, cartes libres) : toujours 16:9 recadree,
 // jamais un autre ratio (decision de Mathieu du 22/09, voir la passation).
 function nlImgCarte(src,alt,cols,r){
