@@ -20,6 +20,7 @@ Le document de référence est `passation.md`, **dans le dossier principal** `/U
 - Ne jamais rouvrir l'accès `anon`/`public` en écriture sur `app_data` ou le bucket `concert-media`.
 - Toucher au calcul des tâches (`calcDate`, `isUnlocked`, étapes sautées…) ou aux fonctions « partage » des rappels : `node outils/rappels-copie.js`, puis redéployer `rappels-quotidiens` (contrôle 9 de `check.js`, §37).
 - `supabase/functions/`, `supabase/migrations/` et `google/budget-promo/` sont des copies de référence : un push ne déploie rien. Déployer d'abord, reporter dans le dépôt ensuite (§6.9).
+- Le site public (dépôt `pleaseplease-site`) ne lit que la vitrine, dont le contrat est dans `/Users/mathieu/code/pleaseplease-site/docs/vitrine.md` (§42 de la passation). Un champ ajouté à la vitrine passe d'abord par ce contrat. Jamais de champ interne, jamais d'accès `anon` à `app_data` ou `concert-media`, et aucun visiteur du site ne télécharge quoi que ce soit depuis Supabase (§41).
 
 ## Vérifier
 
