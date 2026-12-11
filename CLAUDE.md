@@ -19,6 +19,7 @@ Le document de référence est `passation.md`, **dans le dossier principal** `/U
 - Tailles de texte : pixels entiers de l'échelle de `style.css`, jamais sous 12 px.
 - Ne jamais rouvrir l'accès `anon`/`public` en écriture sur `app_data` ou le bucket `concert-media`.
 - Toucher au calcul des tâches (`calcDate`, `isUnlocked`, étapes sautées…) ou aux fonctions « partage » des rappels : `node outils/rappels-copie.js`, puis redéployer `rappels-quotidiens` (contrôle 9 de `check.js`, §37).
+- L'assistant mails de Mathieu (dépôt local `/Users/mathieu/code/suivi-mails/`, page « Suivi ») lit `rappels-quotidiens/calcul.mjs` et les champs `id`, `art`, `dc`, `ville`, `salle`, `da`, `evt`, `prog[]`, `supprime`, `annule`, `sponso.vagues` des concerts, sans jamais écrire dans `app_data`. Les modifier : vérifier ce projet (§43 de la passation).
 - `supabase/functions/`, `supabase/migrations/` et `google/budget-promo/` sont des copies de référence : un push ne déploie rien. Déployer d'abord, reporter dans le dépôt ensuite (§6.9).
 
 ## Vérifier
