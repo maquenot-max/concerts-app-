@@ -323,6 +323,7 @@
         <button class="view-toggle-btn fiche-onglet" role="tab" id="fo-apercu" aria-controls="fp-apercu" onclick="ficheOnglet('apercu')">Aperçu</button>
         <button class="view-toggle-btn fiche-onglet" role="tab" id="fo-plan" aria-controls="fp-plan" onclick="ficheOnglet('plan')">Plan<span class="fiche-onglet-n" id="fo-plan-n" title="Tâches en retard" hidden></span></button>
         <button class="view-toggle-btn fiche-onglet" role="tab" id="fo-sponso" aria-controls="fp-sponso" onclick="ficheOnglet('sponso')">Sponso</button>
+        <button class="view-toggle-btn fiche-onglet" role="tab" id="fo-affichage" aria-controls="fp-affichage" onclick="ficheOnglet('affichage')">Affichage</button>
         <button class="view-toggle-btn fiche-onglet" role="tab" id="fo-infos" aria-controls="fp-infos" onclick="ficheOnglet('infos')">Infos</button>
       </div>
       <div class="fiche-onglets-droite" id="fiche-onglets-droite"></div>
@@ -342,6 +343,13 @@
         <button type="button" class="fiche-switch" role="switch" id="skip-sp-btn" aria-checked="false" onclick="toggleSkip('sp')"><span class="fiche-switch-piste" aria-hidden="true"></span><span>Gérée par la prod</span></button>
       </div>
       <div class="fiche-sponso" id="fiche-sponso"></div>
+    </div>
+    <div class="fiche-panneau" id="fp-affichage" role="tabpanel" aria-labelledby="fo-affichage" hidden>
+      <h3 class="fiche-plan-h fsp-titre fsp-sponso-h">Affichage</h3>
+      <div class="fiche-sp-tete">
+        <span class="fiche-sp-total" id="fiche-af-sum"></span>
+      </div>
+      <div class="fiche-affichage" id="fiche-affichage"></div>
     </div>
     <div class="fiche-panneau" id="fp-infos" role="tabpanel" aria-labelledby="fo-infos" hidden>
       <div class="fiche-props">
@@ -4993,7 +5001,7 @@ function matchesCategoryFilter(c,cat){
 // Refaite le 25/09 d'apres la maquette « B · Onglets » : un en-tete (photo de
 // l'artiste en 16:9 quand elle existe, nom, lieu et date, autres dates du meme
 // artiste), des puces d'etat (jours restants, annonce, ventes, annule), puis
-// quatre onglets : Apercu, Plan, Sponso, Infos. Avant : trois sections
+// cinq onglets : Apercu, Plan, Sponso, Affichage, Infos. Avant : trois sections
 // repliees, dont rien ne se lisait sans cliquer.
 // L'onglet est garde quand on passe a un concert voisin (fleches, autres
 // dates) : on relit souvent la meme chose pour plusieurs concerts d'affilee.
@@ -5002,8 +5010,12 @@ function matchesCategoryFilter(c,cat){
 var ficheTab='apercu';
 // « programme » : ancien onglet de l'evenement (retire le 26/09, le menu de
 // la page montre deja les spectacles) ; ses liens ouvrent l'Apercu.
-var FICHE_ONGLETS={programme:'apercu',apercu:'apercu',plan:'plan',sponso:'sponso',infos:'infos',info:'infos'};
-var FICHE_PANNEAUX=['apercu','plan','sponso','infos'];
+// « affichage » : sorti de l'onglet Sponso le 18/12, ou il se lisait mal
+// sous les vagues (deux suivis differents dans le meme panneau).
+var FICHE_ONGLETS={programme:'apercu',apercu:'apercu',plan:'plan',sponso:'sponso',affichage:'affichage',infos:'infos',info:'infos'};
+var FICHE_PANNEAUX=['apercu','plan','sponso','affichage','infos'];
+// Panneau ou descendre sur la page d'un spectacle (pas d'onglets).
+var FICHE_DEFILER={infos:'fp-infos',sponso:'fp-sponso',affichage:'fp-affichage'};
 // Un spectacle, dans la page de son evenement, n'a pas d'onglets (26/09) :
 // ses taches puis ses infos, sur une seule page (voir ficheAfficherOnglet).
 function ficheOrdreOnglets(c){
@@ -5272,7 +5284,7 @@ function ficheOnglet(nom){
   var k=FICHE_ONGLETS[nom];if(!k)return;
   var s=ficheSujet();
   // Spectacle : une seule page, on descend jusqu'a ses infos (ou remonte).
-  if(s&&s.spectacle){ficheDefilerVers(k==='infos'?'fp-infos':k==='sponso'?'fp-sponso':null);return;}
+  if(s&&s.spectacle){ficheDefilerVers(FICHE_DEFILER[k]||null);return;}
   if(ficheOrdreOnglets(s).indexOf(k)<0)return;
   ficheTab=k;
   ficheAfficherOnglet();
@@ -6264,7 +6276,7 @@ function ficheChoisirSpectacle(pid,onglet){
   renderFiche(c);
   ficheAfficherOnglet();
   document.getElementById('fiche').scrollTop=0;
-  if(ficheSpId&&(onglet==='infos'||onglet==='sponso'))ficheDefilerVers(onglet==='infos'?'fp-infos':'fp-sponso');
+  if(ficheSpId&&FICHE_DEFILER[onglet])ficheDefilerVers(FICHE_DEFILER[onglet]);
   ficheCompacte();
   pushRoute(currentTab,c.id,true,ficheSpId);
 }
@@ -11152,8 +11164,10 @@ function spRenderFiche(cid){
   if(!c||!el||spFicheDe(cid)!==currentFicheId)return;
   // Ce que la page montre : l'evenement, ou le spectacle choisi dans son menu.
   c=ficheCible(c);
-  el.innerHTML=(speAffiche(c)?'<div class="spe" id="spe">'+speInterieurHtml(c)+'</div><h3 class="fiche-plan-h spe-titre" id="spe-evt">Sponso de l\'événement</h3>':'')+spFicheHtml(c)+afFicheHtml(c);
+  el.innerHTML=(speAffiche(c)?'<div class="spe" id="spe">'+speInterieurHtml(c)+'</div><h3 class="fiche-plan-h spe-titre" id="spe-evt">Sponso de l\'événement</h3>':'')+spFicheHtml(c);
   spUpdateFicheSum(cid);
+  // L'onglet Affichage suit : ses campagnes dependent des memes dates.
+  afRenderFiche(cid);
 }
 // Total, frise et Apercu : ce qui change quand une vague change, sans
 // reconstruire les champs (celui qui a le focus le perdrait). Sur la page d'un
@@ -12001,15 +12015,31 @@ function afOpenConcert(cid,id){
   var c=spConcert(cid);if(!c)return;
   var fid=spFicheDe(cid);
   afFicheOuverte=id||null;
-  if(c.spectacle)openFiche(fid,'sponso',undefined,c.id);else openFiche(fid,'sponso');
+  if(c.spectacle)openFiche(fid,'affichage',undefined,c.id);else openFiche(fid,'affichage');
   setTimeout(function(){var el=document.getElementById(id?'afc-'+id:'af-fiche');if(el)el.scrollIntoView({block:'center'});},120);
 }
 function afRafraichir(){
   if(currentTab==='affichage')afRenderTab();
-  if(currentFicheId)spRenderFiche(currentFicheId);
+  if(currentFicheId)afRenderFiche(currentFicheId);
 }
 
-// ── Fiche concert, onglet Sponso : bloc Affichage, comme les vagues ──
+// ── Fiche concert, onglet Affichage : les campagnes, comme les vagues ──
+// Onglet a part depuis le 18/12 (avant : un bloc sous les vagues de l'onglet
+// Sponso, qui melait deux suivis). Le nom de l'onglet suffit : pas de titre,
+// sauf sur la page d'un spectacle, qui empile tout (.fsp-sponso-h).
+function afRenderFiche(cid){
+  var c=spConcert(cid),el=document.getElementById('fiche-affichage');
+  if(!c||!el||spFicheDe(cid)!==currentFicheId)return;
+  c=ficheCible(c);
+  el.innerHTML=afFicheHtml(c);
+  afMajFicheSum(c);
+}
+// En-tete de l'onglet : montant total et nombre de campagnes.
+function afMajFicheSum(c){
+  var el=document.getElementById('fiche-af-sum');if(!el||!c)return;
+  var l=afCampagnesDe(c),tot=afTotal(l);
+  el.innerHTML=l.length?(tot?'<b>'+esc(spEuro(tot))+'</b> · ':'')+l.length+' campagne'+(l.length>1?'s':''):'Aucune campagne';
+}
 function afAjouter(cid){
   var cp={id:uid('af'),pour:['c:'+cid],afficheur:'',reseau:'',ville:'',debut:'',fin:'',montant:'',reserve:false,bdc:false,fichiers:false,notes:''};
   afListe().push(cp);
@@ -12019,7 +12049,7 @@ function afAjouter(cid){
 }
 function afFicheOuvrir(id){
   afFicheOuverte=afFicheOuverte===id?null:id;
-  if(currentFicheId)spRenderFiche(currentFicheId);
+  if(currentFicheId)afRenderFiche(currentFicheId);
 }
 function afSet(id,k,v){
   var cp=afTrouver(id);if(!cp)return;
@@ -12031,6 +12061,7 @@ function afSet(id,k,v){
   // Le reste se met a jour en place : reconstruire la fiche ferait perdre le
   // champ suivant quand on tabule.
   var t=document.getElementById('afc-t-'+id);if(t)t.outerHTML=afTeteHtml(cp);
+  if(k==='montant'){var fc=ficheConcert();if(fc)afMajFicheSum(ficheCible(fc));}
   if(k==='debut'){var f=document.getElementById('afc-fin-'+id);if(f)f.value=cp.fin||'';}
 }
 function afCocher(id,k){
@@ -12066,7 +12097,7 @@ function afFicheHtml(c){
   var l=afCampagnesDe(c),afficheurs={},reseaux={};
   AF_AFFICHEURS.forEach(function(a){afficheurs[a]=1;});
   afListe().forEach(function(x){if(x.afficheur)afficheurs[x.afficheur]=1;if(x.reseau)reseaux[x.reseau]=1;});
-  var h='<section class="af-fiche" id="af-fiche"><h3 class="fiche-plan-h af-fiche-titre">Affichage</h3>'
+  var h='<section class="af-fiche" id="af-fiche">'
     +'<datalist id="af-dl-afficheurs">'+Object.keys(afficheurs).sort().map(function(a){return '<option value="'+esc(a)+'">';}).join('')+'</datalist>'
     +'<datalist id="af-dl-reseaux">'+Object.keys(reseaux).sort().map(function(a){return '<option value="'+esc(a)+'">';}).join('')+'</datalist>';
   if(l.length){

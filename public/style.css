@@ -360,7 +360,7 @@ button.tag.fiche-annoncer:hover{background:var(--corail-plein);border-color:tran
 .fiche-onglets-cadre{position:sticky;top:72px;z-index:11;flex-shrink:0;padding:0 28px;background:rgba(13,13,17,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 /* Onglets soulignes (maquette Braise, 27/09) plutot que le selecteur en pilules :
    le courant en blanc, trait corail dessous ; les autres en gris. */
-.fiche-onglets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.fiche-onglets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .fiche-onglets.view-toggle{display:flex;gap:28px;padding:0;border-radius:0;background:none;border-bottom:1px solid rgba(255,255,255,.08)}
 .fiche-onglet{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px}
 .fiche-onglet.view-toggle-btn{padding:10px 0 12px;border:none;border-radius:0;background:none;box-shadow:none;font-size:14px;font-weight:500;color:var(--text-3)}
@@ -1922,8 +1922,8 @@ select.rml-champ{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://w
 .sp-tel-vague.af-tel .spf-dates:first-child{color:var(--text);font-weight:600}
 /* « + Ajouter une campagne » : au-dessus de la fiche (z 100). */
 #af-modal{z-index:150}
-/* Fiche concert, onglet Sponso : sous les vagues */
-.af-fiche{margin-top:28px;display:flex;flex-direction:column;gap:10px}
+/* Fiche concert, onglet Affichage (a part depuis le 18/12) */
+.af-fiche{display:flex;flex-direction:column;gap:10px}
 .af-tete-f{grid-template-columns:minmax(0,1fr) auto auto auto}
 .af-quoi-f{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .af-afficheur{font-weight:400;color:var(--text-3)}
@@ -2799,7 +2799,7 @@ select.rp-in{padding-right:8px}
 /* Sponso d'un evenement, compilee */
 .fsp-sponso-h{display:none}
 .fiche.est-sp .fsp-sponso-h{display:block}
-.fiche.est-sp #fp-sponso{padding-top:22px;padding-bottom:0}
+.fiche.est-sp #fp-sponso,.fiche.est-sp #fp-affichage{padding-top:22px;padding-bottom:0}
 .spe-tuiles{margin-bottom:16px}
 .spe-titre{margin:26px 0 12px;padding-top:22px;border-top:1px solid var(--border-light)}
 .spe-frise{isolation:isolate;border:1px solid var(--border-light);border-radius:var(--radius-sm);overflow:hidden}
