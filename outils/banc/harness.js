@@ -27,7 +27,7 @@
     DB[r.key] = { key: r.key, value: r.value, updated_at: nextAt(), updated_by: 'init@banc.local' };
   });
   // Cles ajoutees apres la sauvegarde du 12/09, pre-remplies comme par la migration.
-  [['artist_photos', '{}'], ['city_groups', '[]'], ['concert_media', '[]'], ['concert_tasks', '[]'], ['tkcols', '[]'], ['tktasks', '[]'], ['rsposts', '[]']].forEach(function (d) {
+  [['artist_photos', '{}'], ['city_groups', '[]'], ['concert_media', '[]'], ['concert_tasks', '[]'], ['tkcols', '[]'], ['tktasks', '[]'], ['rsposts', '[]'], ['rappels', '{}'], ['affichage', '[]']].forEach(function (d) {
     if (!DB[d[0]]) DB[d[0]] = { key: d[0], value: d[1], updated_at: nextAt(), updated_by: 'init@banc.local' };
   });
 

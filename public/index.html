@@ -603,6 +603,19 @@
     </div>
   </div>
 </div>
+<!-- Campagne d'affichage (18/12) : creee depuis l'onglet Sponso > Affichage ou la fiche concert -->
+<div class="rs-modal" id="af-modal">
+  <div class="rs-modal-box af-modal-box">
+    <div class="rs-modal-title" id="af-modal-title">Campagne d'affichage</div>
+    <div id="af-modal-body"></div>
+    <div class="rs-modal-actions">
+      <button class="btn btn-danger" id="af-suppr" onclick="afSupprimer()">Supprimer</button>
+      <span class="grow"></span>
+      <button class="btn" onclick="afFermer()">Annuler</button>
+      <button class="btn btn-primary" onclick="afEnregistrer()">Enregistrer</button>
+    </div>
+  </div>
+</div>
 <div class="rs-modal" id="rs-modal">
   <div class="rs-modal-box">
     <div class="rs-modal-title" id="rs-modal-title">Nouveau contenu</div>
@@ -717,6 +730,7 @@ var concerts=[],taskStates={},process=DEFAULT_PROCESS,nextId=26;
 var concertMedia=[];
 var artistPhotos={};
 var cityGroups=[];
+var affichage=[]; // campagnes d'affichage (18/12), voir « AFFICHAGE »
 var customTasks=[];
 // Cle de regroupement par artiste pour artistPhotos (trim + minuscule) : les
 // concerts partagent une seule photo par artiste, contrairement a
@@ -987,7 +1001,7 @@ async function saveAccountPassword(){
   showToast('Mot de passe modifié.');
 }
 // ── SAUVEGARDE : export (tous) / restauration (administrateurs) de toutes les cles ──
-var BACKUP_KEYS=['concerts','taskstates','process','tkcols','tktasks','rsposts','budget_templates','style_adjustments','regles_salles','concert_media','concert_tasks','artist_photos','city_groups','rappels'];
+var BACKUP_KEYS=['concerts','taskstates','process','tkcols','tktasks','rsposts','budget_templates','style_adjustments','regles_salles','concert_media','concert_tasks','artist_photos','city_groups','rappels','affichage'];
 function openBackupModal(){
   var w=document.getElementById('backup-restore-wrap');
   if(w)w.style.display=isAdmin()?'':'none';
@@ -3110,7 +3124,7 @@ function actPhraseReglage(r){
   p.texte='a modifié '+esc(lib);p.serie='reglage:'+r.key;p.serieTxt=function(){return 'a modifié '+esc(lib);};
   return p;
 }
-var ACT_PHRASES={taskstates:actPhraseEtat,concerts:actPhraseConcert,rsposts:actPhrasePost,tktasks:actPhraseTk,tkcols:actPhraseCol,concert_tasks:actPhraseTacheConcert,concert_media:actPhraseReport,artist_photos:actPhrasePhoto};
+var ACT_PHRASES={taskstates:actPhraseEtat,concerts:actPhraseConcert,rsposts:actPhrasePost,tktasks:actPhraseTk,tkcols:actPhraseCol,concert_tasks:actPhraseTacheConcert,concert_media:actPhraseReport,artist_photos:actPhrasePhoto,affichage:actPhraseAffichage};
 // Une cle notee d'un bloc (item vide) : la base n'a pas pu comparer element
 // par element (liste dont un element n'a pas d'id). Pas de detail : la base
 // ne garde pas une valeur entiere de plus de 8 000 caracteres.
@@ -3220,8 +3234,8 @@ function actDessiner(){
 // ── Remettre un element supprime (post, tache) : le journal en garde une
 // copie entiere. Il repart par scheduleSave(), comme toute modification :
 // version, fusion avec les collegues, et une ligne de plus dans le journal. ──
-var ACT_LISTES={rsposts:function(){return rsPosts;},tktasks:function(){return tkTasks;},concert_tasks:function(){return customTasks;}};
-var ACT_REMIS={rsposts:'Post remis dans le planning.',tktasks:'Tâche remise dans son projet.',concert_tasks:'Tâche remise sur le concert.'};
+var ACT_LISTES={rsposts:function(){return rsPosts;},tktasks:function(){return tkTasks;},concert_tasks:function(){return customTasks;},affichage:function(){return afListe();}};
+var ACT_REMIS={rsposts:'Post remis dans le planning.',tktasks:'Tâche remise dans son projet.',concert_tasks:'Tâche remise sur le concert.',affichage:'Campagne d\'affichage remise.'};
 function actBoutonRemettre(p){
   var l=ACT_LISTES[p.remettre]&&ACT_LISTES[p.remettre]();if(!l||!p.r.old_value)return '';
   if(l.some(function(x){return String(x.id)===String(p.r.item);}))return '<div class="act-remis">'+icon('check')+'Remis depuis</div>';
@@ -4183,6 +4197,7 @@ function setValueFor(key,v){
   else if(key==='city_groups')cityGroups=v;
   else if(key==='budget_templates')budgetConfig=v;
   else if(key==='rappels')rappels=v;
+  else if(key==='affichage')affichage=v;
 }
 function syncRecord(key,exists,at,value){syncState[key]={exists:exists,at:at,base:syncClone(value)};}
 // Integre une version lue en base : fusion avec l'etat local, puis elle
@@ -4239,11 +4254,11 @@ function showSyncBanner(msg,fadeOut){
 // Une cle n'est ecrite que si sa version en base est toujours celle qu'on
 // connait (ecriture conditionnelle sur updated_at). Sinon, quelqu'un a ecrit
 // entre-temps : on relit, on fusionne (voir SYNCHRO), puis on reessaie.
-var ALL_SAVE_KEYS=['concerts','taskstates','process','tkcols','tktasks','rsposts','concert_media','concert_tasks','artist_photos','city_groups','budget_templates','rappels'];
+var ALL_SAVE_KEYS=['concerts','taskstates','process','tkcols','tktasks','rsposts','concert_media','concert_tasks','artist_photos','city_groups','budget_templates','rappels','affichage'];
 var pendingSaveKeys={}; // cle -> compteur de modifications en attente
 var saveRetryTimer=null,_restoring=false;
 function currentValueFor(key){
-  return {concerts:concerts,taskstates:taskStates,process:process,tkcols:tkCols,tktasks:tkTasks,rsposts:rsPosts,concert_media:concertMedia,concert_tasks:customTasks,artist_photos:artistPhotos,city_groups:cityGroups,budget_templates:budgetConfig,rappels:rappels}[key];
+  return {concerts:concerts,taskstates:taskStates,process:process,tkcols:tkCols,tktasks:tkTasks,rsposts:rsPosts,concert_media:concertMedia,concert_tasks:customTasks,artist_photos:artistPhotos,city_groups:cityGroups,budget_templates:budgetConfig,rappels:rappels,affichage:affichage}[key];
 }
 function scheduleSave(){
   if(!appDataLoaded){
@@ -4628,6 +4643,7 @@ document.addEventListener('keydown',function(e){
   if(e.key!=='Escape')return;
   var hm=document.getElementById('help-modal');if(hm&&hm.classList.contains('open')){closeHelp();return;}
   var sm=document.getElementById('sp-modal');if(sm&&sm.classList.contains('open')){spCloseModal();return;}
+  var am=document.getElementById('af-modal');if(am&&am.classList.contains('open')&&!document.querySelector('.tk-modal.open')){afFermer();return;}
   if(document.querySelector('.tk-modal.open,.rs-modal.open'))return;
   if(rpRc){rpRcFermer();return;}
   if(rpCopieId){rpCopieFermer();return;}
@@ -10942,6 +10958,8 @@ var SP_MOIS_PX=140,SP_INFO_PX=215;
 var SP_MOIS_MAX=11;
 var spTerminesOuvert=false;
 var spFiltre='tous',spVue='date';
+// Onglet Sponso : 'rs' (vagues sur les reseaux sociaux) ou 'aff' (affichage, 18/12).
+var spMode=(function(){try{return localStorage.getItem('pp_sponso_mode')==='aff'?'aff':'rs';}catch(e){return 'rs';}})();
 var SP_VIDE={billet:'',legende:'',crea:'',ville:'',rayon:'',vagues:[]};
 var SP_STATUTS={
   aprogrammer:{label:'À programmer',cls:'sp-aprogrammer'},
@@ -11137,7 +11155,7 @@ function spRenderFiche(cid){
   if(!c||!el||spFicheDe(cid)!==currentFicheId)return;
   // Ce que la page montre : l'evenement, ou le spectacle choisi dans son menu.
   c=ficheCible(c);
-  el.innerHTML=(speAffiche(c)?'<div class="spe" id="spe">'+speInterieurHtml(c)+'</div><h3 class="fiche-plan-h spe-titre" id="spe-evt">Sponso de l\'événement</h3>':'')+spFicheHtml(c);
+  el.innerHTML=(speAffiche(c)?'<div class="spe" id="spe">'+speInterieurHtml(c)+'</div><h3 class="fiche-plan-h spe-titre" id="spe-evt">Sponso de l\'événement</h3>':'')+spFicheHtml(c)+afFicheHtml(c);
   spUpdateFicheSum(cid);
 }
 // Total, frise et Apercu : ce qui change quand une vague change, sans
@@ -11480,6 +11498,7 @@ function spMonths(actifs){
 function renderSponso(){
   var wrap=document.getElementById('sponso-wrap');
   if(!wrap)return;
+  if(spMode==='aff'){afRender(wrap);return;}
   var tous=concerts.filter(function(c){return !c.supprime&&spAVagues(c);})
     .sort(function(a,b){return new Date(a.dc||'2100-01-01')-new Date(b.dc||'2100-01-01');});
   var actifs=tous.filter(function(c){return !spEstTermine(c);});
@@ -11507,6 +11526,7 @@ function renderSponso(){
 
   function pill(id,label,n,cur,fn){return '<button class="view-toggle-btn'+(cur===id?' active':'')+'" onclick="'+fn+'(\''+escJs(id)+'\')">'+label+(n!==null?' <span class="sp-pill-n">'+n+'</span>':'')+'</button>';}
   var toolbar='<div class="filters">'
+    +spModeHtml()
     +'<div class="view-toggle">'+pill('tous','Toutes',actifs.length,spFiltre,'spSetFiltre')+pill('encours','En cours',enCours.length,spFiltre,'spSetFiltre')+pill('avenir','À venir',aVenir.length,spFiltre,'spSetFiltre')+'</div>'
     +'<div class="view-toggle">'+pill('date','Par date',null,spVue,'spSetVue')+pill('ville','Par ville',null,spVue,'spSetVue')+'</div>'
     +'<div class="month-nav sp-period">'
@@ -11720,6 +11740,350 @@ function spToggleTermines(){
   var l=document.getElementById('sp-done-list'),ic=document.getElementById('sp-done-icon');
   if(l)l.style.display=spTerminesOuvert?'block':'none';
   if(ic)ic.classList.toggle('open',spTerminesOuvert);
+}
+
+// ── AFFICHAGE (18/12) : campagnes d'affichage (Cityz…) ──
+// Demande de Mathieu : les reservations de creneaux se suivaient par mail, au
+// fil de dizaines d'echanges avec l'afficheur. Une campagne = un reseau, une
+// ville, des dates, un montant, et trois cases qu'on coche dans la liste :
+// reserve, BDC signe, fichiers envoyes (date du jour gardee). Toujours
+// rattachee a un ou plusieurs artistes, a un evenement, ou a Golden Coast /
+// Saline Royale Live (des projets, pas des fiches). Cle affichage d'app_data,
+// une campagne par element (fusion par id). « En place » et « terminee » se
+// deduisent des dates, comme les vagues sponso. Maquette « Version simple »
+// du canevas https://claude.ai/artifact/MDeF3Z5ec91P78booC3vZS. Detail : §44.
+var afTerminesOuvert=false,afEdit=null,afEditNouveau=false;
+var AF_PROJETS={gc:'Golden Coast',sr:'Saline Royale Live'};
+var AF_CASES=[{k:'reserve',l:'Réservé',a:'à réserver'},{k:'bdc',l:'BDC signé',a:'à signer'},{k:'fichiers',l:'Fichiers envoyés'}];
+// Les fichiers partent chez l'afficheur trois semaines avant le debut de la
+// campagne (regle de Cityz), sauf date saisie a part (fichiersAvant).
+var AF_DELAI_FICHIERS=21;
+function afListe(){if(!Array.isArray(affichage))affichage=[];return affichage;}
+function afTrouver(id){return afListe().find(function(x){return x.id===id;});}
+function afPlusJours(iso,n){var d=new Date(String(iso||'').slice(0,10)+'T00:00:00');if(isNaN(d.getTime()))return '';d.setDate(d.getDate()+n);return evtIso(d);}
+function afJoursAvant(iso){
+  var d=new Date(String(iso||'').slice(0,10)+'T00:00:00');if(isNaN(d.getTime()))return null;
+  var t=new Date();t.setHours(0,0,0,0);
+  return Math.round((d.getTime()-t.getTime())/86400000);
+}
+// Ce a quoi une campagne est rattachee : 'c:<id>' (concert, evenement ou
+// spectacle d'un evenement) ou 'p:<projet>'.
+function afSujet(ref){
+  ref=String(ref||'');
+  if(ref.slice(0,2)==='p:')return {ref:ref,nom:AF_PROJETS[ref.slice(2)]||ref.slice(2),quand:''};
+  var c=sujetParId(ref.slice(2));
+  if(!c)return {ref:ref,nom:'Date supprimée',quand:''};
+  return {ref:ref,nom:c.art||'Sans nom',quand:[c.spectacle?c.evenement.art:'',c.ville,cPlage(c)].filter(Boolean).join(' · '),c:c};
+}
+function afSujets(cp){return (Array.isArray(cp.pour)?cp.pour:[]).map(afSujet);}
+// Un groupe par artiste ou evenement (deux dates d'Eddy de Pretto : un seul
+// groupe), dans l'ordre ou on les a choisis.
+function afNom(cp){
+  var vus={},noms=[];
+  afSujets(cp).forEach(function(s){var k=s.nom.toLowerCase();if(!vus[k]){vus[k]=1;noms.push(s.nom);}});
+  return noms.join(' + ')||'Sans rattachement';
+}
+function afQuand(cp){
+  var vus={},l=[];
+  afSujets(cp).forEach(function(s){if(s.quand&&!vus[s.quand]){vus[s.quand]=1;l.push(s.quand);}});
+  return l.join(' · ');
+}
+function afPlage(cp){
+  if(cp.debut&&cp.fin){
+    var a=new Date(cp.debut+'T00:00:00'),b=new Date(cp.fin+'T00:00:00');
+    if(!isNaN(a.getTime())&&a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear())return a.getDate()+' → '+dateCourte(cp.fin);
+    return dateCourte(cp.debut)+' → '+dateCourte(cp.fin);
+  }
+  if(cp.debut)return 'dès le '+dateCourte(cp.debut);
+  return 'Dates à fixer';
+}
+// Montant saisi tel quel : un nombre (« 2107,78 ») s'affiche en euros, un mot
+// (« offert ») reste tel qu'ecrit.
+function afNombre(m){
+  var s=String(m||'').replace(/[\s\u00a0\u202f€]/g,'').replace(',','.');
+  return /^\d+(\.\d+)?$/.test(s)?parseFloat(s):null;
+}
+function afMontant(m){
+  var s=String(m||'').trim();if(!s)return '—';
+  var n=afNombre(s);
+  return n===null?s:n.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+}
+function afStatut(cp){
+  var t=spTodayStr();
+  if(cp.fin&&cp.fin<t)return 'terminee';
+  if(cp.debut&&cp.debut<=t)return 'enplace';
+  return '';
+}
+function afFichiersDefaut(cp){return cp.debut?afPlusJours(cp.debut,-AF_DELAI_FICHIERS):'';}
+function afFichiersAvant(cp){return cp.fichiersAvant||afFichiersDefaut(cp);}
+// Ton d'une case non cochee : rouge une fois l'echeance des fichiers passee,
+// ambre dans les sept jours. Reserver et signer viennent avant les fichiers :
+// ils suivent la meme echeance.
+function afTon(cp){
+  if(afStatut(cp))return '';
+  var j=afJoursAvant(afFichiersAvant(cp));
+  if(j===null)return '';
+  return j<0?'retard':j<=7?'proche':'';
+}
+function afCase(cp,x){
+  var v=cp[x.k];
+  if(v)return {fait:true,sous:typeof v==='string'?dateCourte(v):'',ton:''};
+  if(x.k==='fichiers'){var d=afFichiersAvant(cp);return {fait:false,sous:d?'avant le '+dateCourte(d):'à envoyer',ton:afTon(cp)};}
+  return {fait:false,sous:x.a,ton:afTon(cp)};
+}
+function afPrete(cp){return AF_CASES.every(function(x){return !!cp[x.k];});}
+
+// ── Onglet Sponso > Affichage ──
+function spModeHtml(){
+  return '<div class="view-toggle">'
+    +'<button class="view-toggle-btn'+(spMode==='rs'?' active':'')+'" onclick="spSetMode(\'rs\')">Réseaux sociaux</button>'
+    +'<button class="view-toggle-btn'+(spMode==='aff'?' active':'')+'" onclick="spSetMode(\'aff\')">Affichage</button>'
+    +'</div>';
+}
+function spSetMode(m){
+  spMode=m==='aff'?'aff':'rs';
+  try{localStorage.setItem('pp_sponso_mode',spMode);}catch(e){}
+  renderSponso();
+}
+function afTri(a,b){
+  var x=a.debut||'9999',y=b.debut||'9999';
+  return x<y?-1:x>y?1:0;
+}
+function afRender(wrap){
+  var l=afListe().slice().sort(afTri);
+  var actives=l.filter(function(cp){return afStatut(cp)!=='terminee';});
+  var finies=l.filter(function(cp){return afStatut(cp)==='terminee';});
+  var h='<div class="filters">'+spModeHtml()+'<span class="grow"></span>'
+    +'<button class="btn btn-primary" onclick="afNouvelle()">+ Nouvelle campagne</button></div>';
+  h+='<div class="sp-card af-card">';
+  if(!actives.length)h+='<div class="sp-none">Aucune campagne d\'affichage en cours ou à venir. « + Nouvelle campagne » pour suivre une réservation.</div>';
+  var groupes=[],parNom={};
+  actives.forEach(function(cp){
+    var nom=afNom(cp);
+    if(!parNom[nom]){parNom[nom]={nom:nom,quand:afQuand(cp),l:[]};groupes.push(parNom[nom]);}
+    parNom[nom].l.push(cp);
+  });
+  groupes.forEach(function(g){
+    h+='<section class="af-groupe"><div class="af-tete"><span class="af-nom">'+esc(g.nom)+'</span>'
+      +(g.quand?'<span class="af-quand">'+esc(g.quand)+'</span>':'')+'</div>'
+      +g.l.map(afLigneHtml).join('')+'</section>';
+  });
+  if(finies.length){
+    h+='<div class="sp-done"><div class="sp-done-toggle" role="button" tabindex="0" aria-expanded="'+(afTerminesOuvert?'true':'false')+'" onclick="afTerminesOuvert=!afTerminesOuvert;renderSponso()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click();}">'
+      +'<span class="sp-done-chev'+(afTerminesOuvert?' open':'')+'">'+icon('chevron-right')+'</span>'
+      +'<span><b>'+finies.length+'</b> campagne'+(finies.length>1?'s':'')+' terminée'+(finies.length>1?'s':'')+'</span></div>';
+    if(afTerminesOuvert)finies.slice().reverse().forEach(function(cp){
+      h+='<div class="sp-done-row" onclick="afOuvrir(\''+escJs(cp.id)+'\')"><span class="sp-done-art">'+esc(afNom(cp))+'</span>'
+        +'<span class="sp-done-sub">'+esc([cp.reseau,cp.ville].filter(Boolean).join(' · '))+'</span>'
+        +'<span class="sp-done-meta">'+esc(afPlage(cp)+' · '+afMontant(cp.montant))+'</span></div>';
+    });
+    h+='</div>';
+  }
+  h+='</div>';
+  wrap.innerHTML=h;
+}
+function afLigneHtml(cp){
+  var st=afStatut(cp);
+  return '<div class="af-ligne">'
+    +'<button type="button" class="af-quoi" onclick="afOuvrir(\''+escJs(cp.id)+'\')" title="Modifier la campagne">'
+      +'<span class="af-reseau">'+esc(cp.reseau||'Réseau à préciser')+'</span>'
+      +(cp.ville?'<span class="af-ville">'+esc(cp.ville)+'</span>':'')+'</button>'
+    +'<span class="af-dates">'+esc(afPlage(cp))+(st==='enplace'?'<span class="af-enplace">En place</span>':'')+'</span>'
+    +'<span class="af-montant">'+esc(afMontant(cp.montant))+'</span>'
+    +AF_CASES.map(function(x){
+      var e=afCase(cp,x);
+      return '<button type="button" class="af-case'+(e.fait?' fait':'')+(e.ton?' '+e.ton:'')+'" aria-pressed="'+(e.fait?'true':'false')+'" onclick="afCocher(\''+escJs(cp.id)+'\',\''+escJs(x.k)+'\')" title="'+(e.fait?'Décocher':'Cocher')+' « '+esc(x.l)+' »">'
+        +'<span class="af-coche">'+icon('check')+'</span>'
+        +'<span class="af-case-t"><span class="af-case-l">'+esc(x.l)+'</span>'+(e.sous?'<span class="af-case-s">'+esc(e.sous)+'</span>':'')+'</span></button>';
+    }).join('')
+    +'</div>';
+}
+function afCocher(id,k){
+  var cp=afTrouver(id);if(!cp)return;
+  cp[k]=cp[k]?false:spTodayStr();
+  scheduleSave('affichage');
+  afRafraichir();
+}
+function afRafraichir(){
+  if(currentTab==='sponso')renderSponso();
+  if(currentFicheId)spRenderFiche(currentFicheId);
+}
+
+// ── Fenetre d'une campagne ──
+function afNouvelle(ref){
+  afEdit={id:uid('af'),pour:ref?[ref]:[],reseau:'',ville:'',debut:'',fin:'',montant:'',reserve:false,bdc:false,fichiers:false,notes:''};
+  afEditNouveau=true;afFormOuvrir();
+}
+function afOuvrir(id){
+  var cp=afTrouver(id);if(!cp)return;
+  afEdit=syncClone(cp);if(!Array.isArray(afEdit.pour))afEdit.pour=[];
+  afEditNouveau=false;afFormOuvrir();
+}
+function afFormOuvrir(){
+  document.getElementById('af-modal-title').textContent=afEditNouveau?'Nouvelle campagne d\'affichage':'Campagne d\'affichage';
+  document.getElementById('af-suppr').hidden=afEditNouveau;
+  afFormRendu();
+  document.getElementById('af-modal').classList.add('open');
+}
+function afFermer(){document.getElementById('af-modal').classList.remove('open');afEdit=null;}
+// Dates, artistes, evenements et projets qu'on peut rattacher : ceux a venir
+// ou passes depuis moins de deux semaines (une campagne se prepare avant).
+function afChoixHtml(){
+  var pris={};afEdit.pour.forEach(function(r){pris[r]=1;});
+  var limite=afPlusJours(spTodayStr(),-14);
+  function opt(ref,txt){return pris[ref]?'':'<option value="'+esc(ref)+'">'+esc(txt)+'</option>';}
+  var vivants=concerts.filter(function(c){return !c.supprime&&(!c.dc||(estEvt(c)?evtFin(c):cFin(c))>=limite);})
+    .sort(function(a,b){return (a.dc||'9999')<(b.dc||'9999')?-1:1;});
+  var proj=Object.keys(AF_PROJETS).map(function(k){return opt('p:'+k,AF_PROJETS[k]);}).join('');
+  var evts=vivants.filter(estEvt).map(function(e){
+    return opt('c:'+e.id,(e.art||'Sans nom')+' · '+cPlage(e))
+      +evtProg(e).filter(function(p){return !evtApart(p);}).map(function(p){return opt('c:'+p.id,'— '+(p.art||'Sans nom')+' · '+dateCourte(p.dc));}).join('');
+  }).join('');
+  var dates=vivants.filter(function(c){return !estEvt(c);}).map(function(c){return opt('c:'+c.id,(c.art||'Sans nom')+' · '+[c.ville,cPlage(c)].filter(Boolean).join(' · '));}).join('');
+  return '<option value="">+ Artiste ou événement</option>'
+    +(proj?'<optgroup label="Projets">'+proj+'</optgroup>':'')
+    +(evts?'<optgroup label="Événements">'+evts+'</optgroup>':'')
+    +(dates?'<optgroup label="Concerts">'+dates+'</optgroup>':'');
+}
+function afFormRendu(){
+  var e=afEdit;if(!e)return;
+  var reseaux={};afListe().forEach(function(x){if(x.reseau)reseaux[x.reseau.trim()]=1;});
+  var h='<div class="af-f"><span class="af-lab">Pour</span><div class="af-pour">'
+    +afSujets(e).map(function(s,i){
+      return '<span class="af-chip"><span class="af-chip-nom">'+esc(s.nom)+'</span>'+(s.quand?'<span class="af-chip-quand">'+esc(s.quand)+'</span>':'')
+        +'<button type="button" class="af-chip-x" onclick="afPourRetirer('+i+')" aria-label="Retirer '+esc(s.nom)+'">'+icon('x')+'</button></span>';
+    }).join('')
+    +'<select class="af-pour-ajout" aria-label="Ajouter un artiste ou un événement" onchange="afPourAjouter(this.value)">'+afChoixHtml()+'</select>'
+    +'</div></div>'
+    +'<div class="rs-modal-row">'
+      +'<div><label for="af-reseau">Réseau</label><input id="af-reseau" list="af-dl-reseaux" placeholder="Séduction 2, DOOH…" value="'+esc(e.reseau||'')+'" oninput="afEdit.reseau=this.value">'
+        +'<datalist id="af-dl-reseaux">'+Object.keys(reseaux).sort().map(function(r){return '<option value="'+esc(r)+'">';}).join('')+'</datalist></div>'
+      +'<div><label for="af-ville">Ville</label><input id="af-ville" list="dl-villes" value="'+esc(e.ville||'')+'" oninput="afEdit.ville=this.value"></div>'
+    +'</div>'
+    +'<div class="rs-modal-row">'
+      +'<div class="rs-modal-date"><label for="af-debut">Du</label><input type="date" id="af-debut" value="'+esc(e.debut||'')+'" onchange="afDates(\'debut\',this.value)"></div>'
+      +'<div class="rs-modal-date"><label for="af-fin">Au</label><input type="date" id="af-fin" value="'+esc(e.fin||'')+'" onchange="afDates(\'fin\',this.value)"></div>'
+      +'<div><label for="af-montant">Montant HT</label><input id="af-montant" inputmode="decimal" placeholder="1 452 ou offert" value="'+esc(e.montant||'')+'" oninput="afEdit.montant=this.value"></div>'
+    +'</div>'
+    +'<div class="af-f"><span class="af-lab">Suivi</span><div class="af-suivi">'
+    +AF_CASES.map(function(x){
+      var v=e[x.k],fait=!!v,date='';
+      if(fait)date='<input type="date" class="af-suivi-d" aria-label="Date : '+esc(x.l)+'" value="'+esc(typeof v==='string'?v:'')+'" onchange="afSuiviDate(\''+escJs(x.k)+'\',this.value)">';
+      else if(x.k==='fichiers'){
+        var perso=!!e.fichiersAvant&&e.fichiersAvant!==afFichiersDefaut(e);
+        date='<span class="af-suivi-avant">avant le</span><input type="date" class="af-suivi-d" aria-label="Fichiers à envoyer avant le" value="'+esc(afFichiersAvant(e))+'" onchange="afAvant(this.value)">'
+          +(e.debut&&!perso?'<span class="af-suivi-aide">3 semaines avant</span>':'');
+      }
+      return '<div class="af-suivi-l"><label><input type="checkbox" aria-label="'+esc(x.l)+'"'+(fait?' checked':'')+' onchange="afSuivi(\''+escJs(x.k)+'\',this.checked)"> '+esc(x.l)+'</label>'+date+'</div>';
+    }).join('')
+    +'</div></div>'
+    +'<div><label for="af-notes">Notes</label><textarea id="af-notes" rows="3" placeholder="Numéro de dossier, offre, contact…" oninput="afEdit.notes=this.value">'+esc(e.notes||'')+'</textarea></div>';
+  document.getElementById('af-modal-body').innerHTML=h;
+}
+function afPourAjouter(ref){
+  if(!afEdit||!ref)return;
+  if(afEdit.pour.indexOf(ref)<0)afEdit.pour.push(ref);
+  afFormRendu();
+}
+function afPourRetirer(i){if(!afEdit)return;afEdit.pour.splice(i,1);afFormRendu();}
+function afDates(k,v){
+  if(!afEdit)return;
+  afEdit[k]=v;
+  // Fin a suivre : une campagne Cityz dure une semaine, du mercredi au mardi.
+  if(k==='debut'&&v&&(!afEdit.fin||afEdit.fin<v))afEdit.fin=afPlusJours(v,6);
+  afFormRendu();
+}
+function afAvant(v){
+  if(!afEdit)return;
+  if(!v||v===afFichiersDefaut(afEdit))delete afEdit.fichiersAvant;else afEdit.fichiersAvant=v;
+  afFormRendu();
+}
+function afSuiviDate(k,v){if(afEdit)afEdit[k]=v||spTodayStr();}
+function afSuivi(k,coche){if(!afEdit)return;afEdit[k]=coche?spTodayStr():false;afFormRendu();}
+function afEnregistrer(){
+  var e=afEdit;if(!e)return;
+  ['reseau','ville','montant','notes'].forEach(function(k){e[k]=String(e[k]||'').trim();});
+  if(!e.pour.length){showToast('Choisis l\'artiste ou l\'événement de la campagne.');return;}
+  if(!e.reseau&&!e.ville){showToast('Indique au moins le réseau ou la ville.');return;}
+  if(e.debut&&e.fin&&e.fin<e.debut){showToast('La fin tombe avant le début.');return;}
+  if(e.fichiersAvant&&e.fichiersAvant===afFichiersDefaut(e))delete e.fichiersAvant;
+  var cp=afTrouver(e.id);
+  if(cp){
+    Object.keys(cp).forEach(function(k){if(!(k in e))delete cp[k];});
+    Object.assign(cp,e);
+  }else afListe().push(e);
+  scheduleSave('affichage');
+  afFermer();afRafraichir();
+}
+async function afSupprimer(){
+  var e=afEdit;if(!e)return;
+  if(afEditNouveau){afFermer();return;}
+  if(!await customConfirm('Supprimer cette campagne d\'affichage ?','Supprimer'))return;
+  affichage=afListe().filter(function(x){return x.id!==e.id;});
+  scheduleSave('affichage');
+  afFermer();afRafraichir();
+}
+document.getElementById('af-modal').addEventListener('click',function(e){if(e.target===this)afFermer();});
+
+// ── Fiche concert, onglet Sponso : bloc Affichage ──
+// Une campagne paraît sur la fiche de chaque date qu'elle sert ; celle d'un
+// evenement, sur la page de l'evenement et de chacun de ses spectacles.
+function afRefsDe(c){
+  var r=['c:'+c.id];
+  if(c.spectacle)r.push('c:'+c.evenement.id);
+  if(estEvt(c))evtProg(c).forEach(function(p){r.push('c:'+p.id);});
+  concerts.forEach(function(e){
+    if(!estEvt(e))return;
+    var p=evtProg(e).find(function(x){return x.concertId===c.id;});
+    if(p)r.push('c:'+e.id,'c:'+p.id);
+  });
+  return r;
+}
+function afEtatHtml(cp){
+  var st=afStatut(cp);
+  if(st==='terminee')return '<span class="af-etat af-etat-fin">Terminée</span>';
+  if(afPrete(cp))return '<span class="af-etat af-etat-ok">'+(st==='enplace'?'En place':'Prête')+'</span>';
+  var x=AF_CASES.find(function(y){return !cp[y.k];}),e=afCase(cp,x);
+  var txt=x.k==='reserve'?'À réserver':x.k==='bdc'?'BDC à signer':'Fichiers '+e.sous;
+  return '<span class="af-etat'+(e.ton?' '+e.ton:'')+'">'+esc(txt)+'</span>';
+}
+function afFicheHtml(c){
+  if(!c)return '';
+  var refs=afRefsDe(c);
+  var l=afListe().filter(function(cp){return (cp.pour||[]).some(function(r){return refs.indexOf(r)>=0;});}).sort(afTri);
+  // Les terminees ferment la marche.
+  l=l.filter(function(cp){return afStatut(cp)!=='terminee';}).concat(l.filter(function(cp){return afStatut(cp)==='terminee';}));
+  var h='<section class="af-fiche"><div class="af-fiche-tete"><h3 class="af-fiche-titre">Affichage</h3>'
+    +'<button type="button" class="btn-link" onclick="afNouvelle(\''+escJs('c:'+c.id)+'\')">+ Ajouter</button></div>';
+  if(!l.length)h+='<div class="sp-empty">Aucune campagne d\'affichage pour cette date.</div>';
+  l.forEach(function(cp){
+    h+='<button type="button" class="af-fiche-ligne" onclick="afOuvrir(\''+escJs(cp.id)+'\')">'
+      +'<span class="af-fiche-quoi">'+esc([cp.reseau,cp.ville].filter(Boolean).join(' · '))+'</span>'
+      +'<span class="af-fiche-dates">'+esc(afPlage(cp))+'</span>'
+      +afEtatHtml(cp)+'</button>';
+  });
+  return h+'</section>';
+}
+
+// Journal d'activite (admins)
+function actPhraseAffichage(r){
+  var cur=afTrouver(r.item);
+  var cp=r.op==='add'?r.new_value:r.op==='remove'?r.old_value:Object.assign({},cur||{},r.new_value);
+  cp=cp||{};
+  var quoi=[cp.reseau,cp.ville].filter(Boolean).join(' · ')||'sans nom';
+  var p={cat:ACT_CATS.sponso,ctx:'Affichage · '+afNom(cp),sujet:afNom(cp)};
+  if(r.op==='add'){p.texte='a ajouté la campagne d\'affichage '+actB(quoi);return p;}
+  if(r.op==='remove'){p.texte='a supprimé la campagne d\'affichage '+actB(quoi);p.remettre='affichage';return p;}
+  var b=r.new_value||{},ks=Object.keys(b);
+  var cases=AF_CASES.filter(function(x){return ks.indexOf(x.k)>=0;});
+  if(cases.length&&cases.length===ks.length){
+    var oui=cases.filter(function(x){return b[x.k];}),non=cases.filter(function(x){return !b[x.k];});
+    function noms(l){return l.map(function(x){return '« '+x.l+' »';}).join(', ');}
+    p.texte=[oui.length?'a coché '+esc(noms(oui)):'',non.length?(oui.length?'décoché ':'a décoché ')+esc(noms(non)):''].filter(Boolean).join(', ')+' pour '+actB(quoi);
+    return p;
+  }
+  p.texte='a modifié la campagne d\'affichage '+actB(quoi);
+  return p;
 }
 
 // ── BUDGET PROMO ────────────────────────────────────────────────────────────
