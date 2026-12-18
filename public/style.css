@@ -1939,6 +1939,32 @@ select.rml-champ{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://w
 .af-case.retard .af-case-s{color:var(--red)}
 .af-case.proche .af-coche{border-color:var(--amber)}
 .af-case.proche .af-case-s{color:var(--amber)}
+/* Frise de l'onglet Affichage : celle de la sponso, colonne de gauche plus
+   large pour les trois cases. */
+.af-card .sp-row-info,.af-card .sp-head-info{width:270px}
+.af-card .sp-row-chips-in{margin-left:270px}
+.af-fgroupe{display:flex;align-items:baseline;gap:10px;padding:12px 20px 8px;background:none}
+.af-fgroupe .af-nom{font-size:16px}
+.af-finfo .af-reseau{flex:1;min-width:0}
+.af-minis{display:flex;gap:4px;margin-top:6px}
+.af-mini{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px 0 5px;border:1px solid var(--border-light);border-radius:var(--radius-pill);background:none;font:inherit;font-size:12px;color:var(--text-2);cursor:pointer;white-space:nowrap}
+.af-mini:hover{box-shadow:var(--survol-ombre)}
+.af-mini .af-coche{width:14px;height:14px;border-radius:4px}
+.af-mini .af-coche .ico{width:10px;height:10px}
+.af-mini.fait .af-coche{background:var(--corail-plein);border-color:transparent;color:var(--accent-ink)}
+.af-mini.retard{border-color:var(--red-border);color:var(--red)}
+.af-mini.retard .af-coche{border-color:var(--red)}
+.af-mini.proche{border-color:var(--amber-border);color:var(--amber)}
+.af-mini.proche .af-coche{border-color:var(--amber)}
+.af-limite{position:absolute;top:12px;bottom:12px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text-3);z-index:3;color:var(--text-3)}
+/* Une tete ronde : l'echeance ne se confond pas avec le trait du jour. */
+.af-limite::before{content:'';position:absolute;top:-3px;left:-3px;width:8px;height:8px;border-radius:50%;background:currentColor}
+.af-limite.proche{background:var(--amber);color:var(--amber)}
+.af-limite.retard{background:var(--red);color:var(--red)}
+.af-limite.ok{background:var(--green);color:var(--green)}
+.af-card .sp-bar.sp-nontransmise{opacity:1;background:none;border:1px dashed var(--accent);color:var(--accent)}
+.af-card .sp-key.sp-nontransmise{opacity:1;background:none;border:1px dashed var(--accent)}
+.af-key-limite{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--text-3)}
 /* Fenetre d'une campagne */
 /* Sous la fenetre de confirmation (z 200), au-dessus de la fiche (z 100). */
 #af-modal{z-index:150}
