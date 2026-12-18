@@ -79,6 +79,7 @@
       <button id="btn-concerts" data-tab="concerts" onclick="showTab('concerts',this)">Concerts</button>
       <button id="btn-past" data-tab="past" onclick="showTab('past',this)" style="display:none"><span class="nav-long">Concerts passés</span><span class="nav-short">Passés</span></button>
       <button id="btn-sponso" data-tab="sponso" onclick="showTab('sponso',this)">Sponso</button>
+      <button id="btn-affichage" data-tab="affichage" onclick="showTab('affichage',this)"><span class="nav-long">Affichage</span><span class="nav-short">Affich.</span></button>
     </nav>
     <div class="filters-popover" id="user-menu-wrap" style="display:none">
       <button class="hdr-btn" id="user-btn" onclick="toggleFiltersPanel(event,'user-menu')" title="Mon compte"><svg class="ico" aria-hidden="true"><use href="#i-user"></use></svg></button>
@@ -224,6 +225,7 @@
       </div>
       <div id="taches-board-wrap"></div>
     </div>
+    <div id="tab-affichage" class="panel"><div id="affichage-wrap"></div></div>
     <div id="tab-sponso" class="panel">
       <div id="sponso-wrap"></div>
     </div>
@@ -603,7 +605,7 @@
     </div>
   </div>
 </div>
-<!-- Campagne d'affichage (18/12) : creee depuis l'onglet Sponso > Affichage ou la fiche concert -->
+<!-- Campagne d'affichage (18/12) : creee depuis l'onglet Affichage ou la fiche concert -->
 <div class="rs-modal" id="af-modal">
   <div class="rs-modal-box af-modal-box">
     <div class="rs-modal-title" id="af-modal-title">Campagne d'affichage</div>
@@ -4599,7 +4601,7 @@ function showTab(id,btn){
 // Permet de rafraichir sans revenir au Tableau de bord, d'envoyer le lien
 // d'une fiche, et d'utiliser le bouton retour du navigateur (il ferme la
 // fiche, puis revient a l'onglet precedent).
-var TAB_IDS=['rs','kanban','concerts','past','taches','sponso','process','budgetconfig','team','activite','rappels'];
+var TAB_IDS=['rs','kanban','concerts','past','taches','sponso','affichage','process','budgetconfig','team','activite','rappels'];
 var _routing=false; // vrai pendant applyRoute() : on ne re-pousse pas l'URL
 // Page d'un evenement : #onglet/idEvenement/idSpectacle pour l'un de ses
 // spectacles.
@@ -10958,8 +10960,6 @@ var SP_MOIS_PX=140,SP_INFO_PX=215;
 var SP_MOIS_MAX=11;
 var spTerminesOuvert=false;
 var spFiltre='tous',spVue='date';
-// Onglet Sponso : 'rs' (vagues sur les reseaux sociaux) ou 'aff' (affichage, 18/12).
-var spMode=(function(){try{return localStorage.getItem('pp_sponso_mode')==='aff'?'aff':'rs';}catch(e){return 'rs';}})();
 var SP_VIDE={billet:'',legende:'',crea:'',ville:'',rayon:'',vagues:[]};
 var SP_STATUTS={
   aprogrammer:{label:'À programmer',cls:'sp-aprogrammer'},
@@ -11498,7 +11498,6 @@ function spMonths(actifs){
 function renderSponso(){
   var wrap=document.getElementById('sponso-wrap');
   if(!wrap)return;
-  if(spMode==='aff'){afRender(wrap);return;}
   var tous=concerts.filter(function(c){return !c.supprime&&spAVagues(c);})
     .sort(function(a,b){return new Date(a.dc||'2100-01-01')-new Date(b.dc||'2100-01-01');});
   var actifs=tous.filter(function(c){return !spEstTermine(c);});
@@ -11526,7 +11525,6 @@ function renderSponso(){
 
   function pill(id,label,n,cur,fn){return '<button class="view-toggle-btn'+(cur===id?' active':'')+'" onclick="'+fn+'(\''+escJs(id)+'\')">'+label+(n!==null?' <span class="sp-pill-n">'+n+'</span>':'')+'</button>';}
   var toolbar='<div class="filters">'
-    +spModeHtml()
     +'<div class="view-toggle">'+pill('tous','Toutes',actifs.length,spFiltre,'spSetFiltre')+pill('encours','En cours',enCours.length,spFiltre,'spSetFiltre')+pill('avenir','À venir',aVenir.length,spFiltre,'spSetFiltre')+'</div>'
     +'<div class="view-toggle">'+pill('date','Par date',null,spVue,'spSetVue')+pill('ville','Par ville',null,spVue,'spSetVue')+'</div>'
     +'<div class="month-nav sp-period">'
@@ -11833,45 +11831,104 @@ function afCase(cp,x){
 }
 function afPrete(cp){return AF_CASES.every(function(x){return !!cp[x.k];});}
 
-// ── Onglet Sponso > Affichage ──
-function spModeHtml(){
-  return '<div class="view-toggle">'
-    +'<button class="view-toggle-btn'+(spMode==='rs'?' active':'')+'" onclick="spSetMode(\'rs\')">Réseaux sociaux</button>'
-    +'<button class="view-toggle-btn'+(spMode==='aff'?' active':'')+'" onclick="spSetMode(\'aff\')">Affichage</button>'
-    +'</div>';
+// ── Onglet Affichage (18/12) : frise de retroplanning, ou liste ──
+// La frise reprend celle de la sponso (memes classes, memes mois, trait du
+// jour) : une ligne par campagne, groupee par artiste ou evenement, la barre
+// de la campagne, l'echeance des fichiers et le losange de chaque date
+// servie. On voit d'un coup d'oeil ce qui doit partir avant quoi. Les trois
+// cases restent cochables dans la colonne de gauche. La liste est celle de la
+// maquette « Version simple » ; sur telephone, elle remplace la frise.
+var afVue=(function(){try{return localStorage.getItem('pp_affichage_vue')==='liste'?'liste':'frise';}catch(e){return 'frise';}})();
+var afMonthOffset=0;
+// Une campagne dure une semaine : des mois plus larges que ceux de la sponso
+// (140 px), pour que la barre garde son montant.
+var AF_INFO_PX=270,AF_MOIS_PX=240,AF_MOIS_AVANT=0,AF_MOIS_APRES=3,AF_MOIS_MAX=8;
+function afSetVue(v){
+  afVue=v==='liste'?'liste':'frise';
+  try{localStorage.setItem('pp_affichage_vue',afVue);}catch(e){}
+  afRenderTab();
 }
-function spSetMode(m){
-  spMode=m==='aff'?'aff':'rs';
-  try{localStorage.setItem('pp_sponso_mode',spMode);}catch(e){}
-  renderSponso();
-}
+function afShift(sens){afMonthOffset+=sens*SP_PAS;afRenderTab();}
+function afResetWindow(){afMonthOffset=0;afRenderTab();}
 function afTri(a,b){
   var x=a.debut||'9999',y=b.debut||'9999';
   return x<y?-1:x>y?1:0;
 }
-function afRender(wrap){
-  var l=afListe().slice().sort(afTri);
-  var actives=l.filter(function(cp){return afStatut(cp)!=='terminee';});
-  var finies=l.filter(function(cp){return afStatut(cp)==='terminee';});
-  var h='<div class="filters">'+spModeHtml()+'<span class="grow"></span>'
-    +'<button class="btn btn-primary" onclick="afNouvelle()">+ Nouvelle campagne</button></div>';
-  h+='<div class="sp-card af-card">';
-  if(!actives.length)h+='<div class="sp-none">Aucune campagne d\'affichage en cours ou à venir. « + Nouvelle campagne » pour suivre une réservation.</div>';
+// Groupes par artiste ou evenement, dans l'ordre de la premiere campagne.
+function afGroupes(l){
   var groupes=[],parNom={};
-  actives.forEach(function(cp){
+  l.forEach(function(cp){
     var nom=afNom(cp);
     if(!parNom[nom]){parNom[nom]={nom:nom,quand:afQuand(cp),l:[]};groupes.push(parNom[nom]);}
     parNom[nom].l.push(cp);
   });
-  groupes.forEach(function(g){
-    h+='<section class="af-groupe"><div class="af-tete"><span class="af-nom">'+esc(g.nom)+'</span>'
+  return groupes;
+}
+// Dates servies par une campagne (losanges de la frise) : celles des
+// concerts, d'un evenement (premier et dernier jour), d'un spectacle.
+function afDatesServies(cp){
+  var vus={},l=[];
+  afSujets(cp).forEach(function(s){
+    if(!s.c)return;
+    var d=estEvt(s.c)?[s.c.dc,evtFin(s.c)]:s.c.spectacle?[s.c.dc]:dtIsos(s.c);
+    d.forEach(function(iso){if(iso&&!vus[iso]){vus[iso]=1;l.push({iso:iso,nom:s.nom});}});
+  });
+  return l;
+}
+// Fenetre : du mois en cours a trois mois devant, elargie (vue par defaut
+// seulement) jusqu'a la derniere campagne, sans depasser AF_MOIS_MAX. Les
+// dates servies n'elargissent rien : un concert d'octobre tasserait toutes
+// les semaines de janvier.
+function afMonths(actives){
+  var t=new Date();
+  var start=new Date(t.getFullYear(),t.getMonth()-AF_MOIS_AVANT+afMonthOffset,1);
+  var end=new Date(t.getFullYear(),t.getMonth()+AF_MOIS_APRES+afMonthOffset,1);
+  if(!afMonthOffset){
+    var limite=new Date(t.getFullYear(),t.getMonth()+AF_MOIS_MAX,1);
+    actives.forEach(function(cp){
+      [cp.debut,cp.fin].forEach(function(ds){
+        var d=new Date(String(ds||'')+'T00:00:00');if(!ds||isNaN(d.getTime()))return;
+        var m=new Date(d.getFullYear(),d.getMonth(),1);
+        if(m>end&&m<=limite)end=m;
+      });
+    });
+  }
+  var out=[],cur=new Date(start.getFullYear(),start.getMonth(),1);
+  while(cur<=end&&out.length<48){out.push(new Date(cur.getFullYear(),cur.getMonth(),1));cur.setMonth(cur.getMonth()+1);}
+  return out;
+}
+function afRenderTab(){
+  var wrap=document.getElementById('affichage-wrap');
+  if(!wrap)return;
+  var l=afListe().slice().sort(afTri);
+  var actives=l.filter(function(cp){return afStatut(cp)!=='terminee';});
+  var finies=l.filter(function(cp){return afStatut(cp)==='terminee';});
+  var months=afMonths(actives);
+  var h='<div class="filters">'
+    +'<div class="view-toggle af-vue">'
+      +'<button class="view-toggle-btn'+(afVue==='frise'?' active':'')+'" onclick="afSetVue(\'frise\')">Frise</button>'
+      +'<button class="view-toggle-btn'+(afVue==='liste'?' active':'')+'" onclick="afSetVue(\'liste\')">Liste</button></div>'
+    +(afVue==='frise'?'<div class="month-nav sp-period">'
+      +'<button class="month-nav-btn" onclick="afShift(-1)" aria-label="Trois mois plus tôt">'+icon('chevron-left')+'</button>'
+      +'<span class="month-nav-label">'+spPeriodeLabel(months)+'</span>'
+      +'<button class="month-nav-btn" onclick="afShift(1)" aria-label="Trois mois plus tard">'+icon('chevron-right')+'</button>'
+      +(afMonthOffset?'<button class="btn btn-sm" onclick="afResetWindow()">Aujourd\'hui</button>':'')
+      +'</div>':'')
+    +'<span class="grow"></span>'
+    +'<button class="btn btn-primary" onclick="afNouvelle()">+ Nouvelle campagne</button></div>';
+  h+='<div class="sp-card af-card">';
+  var vide='<div class="sp-none">Aucune campagne d\'affichage en cours ou à venir. « + Nouvelle campagne » pour suivre une réservation.</div>';
+  var liste=actives.length?afGroupes(actives).map(function(g){
+    return '<section class="af-groupe"><div class="af-tete"><span class="af-nom">'+esc(g.nom)+'</span>'
       +(g.quand?'<span class="af-quand">'+esc(g.quand)+'</span>':'')+'</div>'
       +g.l.map(afLigneHtml).join('')+'</section>';
-  });
+  }).join(''):vide;
+  if(afVue==='frise')h+='<div class="sp-frise">'+(actives.length?afFriseHtml(actives,months):vide)+'</div><div class="sp-tel">'+liste+'</div>';
+  else h+=liste;
   if(finies.length){
-    h+='<div class="sp-done"><div class="sp-done-toggle" role="button" tabindex="0" aria-expanded="'+(afTerminesOuvert?'true':'false')+'" onclick="afTerminesOuvert=!afTerminesOuvert;renderSponso()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click();}">'
+    h+='<div class="sp-done"><div class="sp-done-toggle" role="button" tabindex="0" aria-expanded="'+(afTerminesOuvert?'true':'false')+'" onclick="afTerminesOuvert=!afTerminesOuvert;afRenderTab()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click();}">'
       +'<span class="sp-done-chev'+(afTerminesOuvert?' open':'')+'">'+icon('chevron-right')+'</span>'
-      +'<span><b>'+finies.length+'</b> campagne'+(finies.length>1?'s':'')+' terminée'+(finies.length>1?'s':'')+'</span></div>';
+      +'<span>Campagnes terminées <b>'+finies.length+'</b></span></div>';
     if(afTerminesOuvert)finies.slice().reverse().forEach(function(cp){
       h+='<div class="sp-done-row" onclick="afOuvrir(\''+escJs(cp.id)+'\')"><span class="sp-done-art">'+esc(afNom(cp))+'</span>'
         +'<span class="sp-done-sub">'+esc([cp.reseau,cp.ville].filter(Boolean).join(' · '))+'</span>'
@@ -11881,6 +11938,84 @@ function afRender(wrap){
   }
   h+='</div>';
   wrap.innerHTML=h;
+  spCalerFige(wrap);
+}
+function afFriseHtml(actives,months){
+  var last=months[months.length-1];
+  var a0=months[0].getTime(),a1=new Date(last.getFullYear(),last.getMonth()+1,1).getTime(),span=a1-a0;
+  function pct(x){return (x-a0)/span*100;}
+  function ms(s){var d=new Date(String(s||'')+'T00:00:00');return isNaN(d.getTime())?NaN:d.getTime();}
+  var largeur=Math.max(720,AF_INFO_PX+months.length*AF_MOIS_PX);
+  var headM='',deco='';
+  months.forEach(function(m,i){
+    var l=pct(m.getTime()),r=pct(new Date(m.getFullYear(),m.getMonth()+1,1).getTime());
+    var lbl=m.toLocaleDateString('fr-FR',{month:'short'});
+    if(i===0||m.getMonth()===0)lbl+=' '+String(m.getFullYear()).slice(2);
+    headM+='<div class="sp-head-m" style="left:'+l+'%;width:'+(r-l)+'%">'+lbl+'</div>';
+    if(i>0)deco+='<div class="sp-sep" style="left:'+l+'%"></div>';
+  });
+  var tms=ms(spTodayStr());
+  if(tms>=a0&&tms<=a1)deco+='<div class="sp-today" style="left:'+pct(tms)+'%" title="Aujourd\'hui"></div>';
+  var body='';
+  afGroupes(actives).forEach(function(g){
+    body+='<div class="sp-group af-fgroupe"><span class="af-nom">'+esc(g.nom)+'</span>'+(g.quand?'<span class="af-quand">'+esc(g.quand)+'</span>':'')+'</div>';
+    g.l.forEach(function(cp){
+      var st=afStatut(cp),pas=!afPrete(cp)&&st!=='enplace';
+      var barres=deco;
+      var a=ms(cp.debut),b=ms(cp.fin||cp.debut);
+      if(!isNaN(a)&&!isNaN(b)&&b>=a0&&a<=a1){
+        var l=Math.max(0,pct(a)),r=Math.min(100,pct(b+86400000));
+        var cls=st==='enplace'?'sp-encours':'sp-programmee';
+        var tip=[cp.reseau,cp.ville].filter(Boolean).join(' · ')+' · '+afPlage(cp)+(cp.montant?' · '+afMontant(cp.montant):'')+(pas?' · pas encore prête':'');
+        var lbl=afNombre(cp.montant)!==null?spEuroCourt(afNombre(cp.montant)):(cp.montant||cp.reseau||'');
+        barres+='<div class="sp-bar '+cls+(pas?' sp-nontransmise':'')+'" style="left:'+l+'%;width:'+Math.max(r-l,0)+'%" title="'+esc(tip)+'" onclick="event.stopPropagation();afOuvrir(\''+escJs(cp.id)+'\')"><span>'+esc(lbl)+'</span></div>';
+      }
+      // Echeance des fichiers : un trait, rouge une fois passee, vert une fois
+      // les fichiers partis.
+      var dl=afFichiersAvant(cp),dlm=ms(dl);
+      if(!isNaN(dlm)&&dlm>=a0&&dlm<=a1){
+        var ton=cp.fichiers?'ok':afTon(cp);
+        barres+='<div class="af-limite'+(ton?' '+ton:'')+'" style="left:'+pct(dlm)+'%" title="'+esc((cp.fichiers?'Fichiers envoyés':'Fichiers à envoyer avant le '+dateCourte(dl)))+'"></div>';
+      }
+      afDatesServies(cp).forEach(function(x){
+        var dm=ms(x.iso);
+        if(!isNaN(dm)&&dm>=a0&&dm<=a1)barres+='<div class="sp-dc" style="left:'+pct(dm)+'%" title="'+esc(x.nom+' · '+dateCourte(x.iso))+'"></div>';
+      });
+      body+='<div class="sp-row'+(isNaN(a)?' has-chips':'')+'">'
+        +'<div class="sp-row-info af-finfo" onclick="afOuvrir(\''+escJs(cp.id)+'\')" title="Modifier la campagne">'
+          +'<div class="sp-row-top"><span class="af-reseau">'+esc(cp.reseau||'Réseau à préciser')+'</span><span class="sp-row-tot">'+esc(afMontant(cp.montant))+'</span></div>'
+          +'<div class="sp-row-sub">'+esc([cp.ville,afPlage(cp)].filter(Boolean).join(' · '))+'</div>'
+          +'<div class="af-minis">'+AF_CASES.map(function(x){
+            var e=afCase(cp,x),court={reserve:'Réservé',bdc:'BDC',fichiers:'Fichiers'}[x.k];
+            return '<button type="button" class="af-mini'+(e.fait?' fait':'')+(e.ton?' '+e.ton:'')+'" aria-pressed="'+(e.fait?'true':'false')+'" onclick="event.stopPropagation();afCocher(\''+escJs(cp.id)+'\',\''+escJs(x.k)+'\')" title="'+esc(x.l+(e.sous?' · '+e.sous:'')+(e.fait?' (cliquer pour décocher)':' (cliquer pour cocher)'))+'">'
+              +'<span class="af-coche">'+icon('check')+'</span>'+esc(court)+'</button>';
+          }).join('')+'</div>'
+        +'</div>'
+        +'<div class="sp-row-track" onclick="afOuvrir(\''+escJs(cp.id)+'\')">'+barres+'</div>'
+        +'</div>'
+        +(isNaN(a)?'<div class="sp-row-chips"><div class="sp-row-chips-in af-chips-in"><button class="sp-chip" onclick="afOuvrir(\''+escJs(cp.id)+'\')">Dates à fixer</button></div></div>':'');
+    });
+  });
+  var legend='<div class="sp-legend">'
+    +'<span><i class="sp-key sp-encours"></i>en place</span>'
+    +'<span><i class="sp-key sp-programmee"></i>prête</span>'
+    +'<span><i class="sp-key sp-programmee sp-nontransmise"></i>pas encore prête</span>'
+    +'<span><i class="af-key-limite"></i>fichiers à envoyer</span>'
+    +'<span><i class="sp-key-dc"></i>date servie</span>'
+    +'</div>';
+  return '<div class="sp-fige">'+legend
+    +'<div class="sp-head-scroll" id="af-head-scroll" onwheel="afRoueTete(event)"><div class="sp-inner" style="min-width:'+largeur+'px">'
+    +'<div class="sp-head"><div class="sp-head-info af-hinfo">Campagne</div><div class="sp-head-track">'+headM+'</div></div></div></div></div>'
+    +'<div class="sp-scroll" id="af-scroll" onscroll="afSuivreDefil()"><div class="sp-inner" style="min-width:'+largeur+'px">'+body+'</div></div>';
+}
+function afSuivreDefil(){
+  var f=document.getElementById('af-scroll'),t=document.getElementById('af-head-scroll');
+  if(f&&t)t.scrollLeft=f.scrollLeft;
+}
+function afRoueTete(e){
+  if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
+  var f=document.getElementById('af-scroll');if(!f)return;
+  f.scrollLeft+=e.deltaX;e.preventDefault();
 }
 function afLigneHtml(cp){
   var st=afStatut(cp);
@@ -11905,7 +12040,7 @@ function afCocher(id,k){
   afRafraichir();
 }
 function afRafraichir(){
-  if(currentTab==='sponso')renderSponso();
+  if(currentTab==='affichage')afRenderTab();
   if(currentFicheId)spRenderFiche(currentFicheId);
 }
 
@@ -12493,7 +12628,7 @@ function budChemin(o,ch){return ch===''?o:ch.split('.').reduce(function(x,k){ret
 // fiche redessinaient les huit vues, onglets masques compris, et le widget
 // Taches et les filtres deux fois chacun. Le travail sur les donnees (taches
 // recurrentes, posts auto) reste fait a chaque fois, quel que soit l'onglet.
-var TAB_RENDER={kanban:renderKanban,concerts:renderConcerts,past:renderPastConcerts,process:renderProcess,taches:renderTaches,rs:renderRS,sponso:renderSponso,budgetconfig:renderBudgetConfig,activite:actDessiner,rappels:renderRappels};
+var TAB_RENDER={kanban:renderKanban,concerts:renderConcerts,past:renderPastConcerts,process:renderProcess,taches:renderTaches,rs:renderRS,sponso:renderSponso,affichage:afRenderTab,budgetconfig:renderBudgetConfig,activite:actDessiner,rappels:renderRappels};
 function renderTab(id){
   if(!appDataLoaded)return; // avant le chargement, on garde les squelettes
   var f=TAB_RENDER[id];if(f)f();
@@ -12501,7 +12636,7 @@ function renderTab(id){
 function render(){tkAdvanceRecurringTasks();majPostsAuto();renderTab(currentTab);}
 // ── RECHERCHE GLOBALE (⌘K / Ctrl+K / "/") ──────────────────────────
 var cmdkItems=[],cmdkIdx=0;
-var CMDK_TABS=[{id:'kanban',label:'Tableau de bord'},{id:'concerts',label:'Concerts'},{id:'past',label:'Concerts passés'},{id:'taches',label:'Tâches'},{id:'rs',label:'Plannings RS'},{id:'sponso',label:'Sponso'},{id:'process',label:'Process'},{id:'activite',label:'Activité'},{id:'rappels',label:'Rappels par mail'}];
+var CMDK_TABS=[{id:'kanban',label:'Tableau de bord'},{id:'concerts',label:'Concerts'},{id:'past',label:'Concerts passés'},{id:'taches',label:'Tâches'},{id:'rs',label:'Plannings RS'},{id:'sponso',label:'Sponso'},{id:'affichage',label:'Affichage'},{id:'process',label:'Process'},{id:'activite',label:'Activité'},{id:'rappels',label:'Rappels par mail'}];
 function cmdkNorm(s){return (s||'').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
 function openCmdK(){
   var inp=document.getElementById('cmdk-input');inp.value='';cmdkRender('');
